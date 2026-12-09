@@ -12,6 +12,7 @@ import {
   toDateKey,
 } from '../utils/plannerLogic';
 import { spawnTapRipple } from '../utils/tapRipple';
+import { LumenIcon } from './LumenIcon';
 
 interface StatsViewProps {
   todayKey: string;
@@ -432,10 +433,10 @@ export const StatsView: React.FC<StatsViewProps> = ({
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span
-                    className="w-6 h-6 rounded-[3px] border border-[#18181A] flex items-center justify-center text-xs shrink-0"
+                    className="w-6 h-6 rounded-[3px] border border-[#18181A] flex items-center justify-center text-[#18181A] shrink-0"
                     style={{ backgroundColor: habit.color }}
                   >
-                    {habit.icon}
+                    <LumenIcon name={habit.icon} className="w-3.5 h-3.5" />
                   </span>
                   <span className="text-xs font-bold truncate">{habit.title}</span>
                 </div>

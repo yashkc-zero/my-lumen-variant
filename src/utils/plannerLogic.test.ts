@@ -7,6 +7,7 @@ import {
   buildWeekGrid,
   calculateDayCyclePercent,
   computeCategoryStats,
+  computeDailyPlannerStreak,
   computeDreamStats,
   computeDreamVaultProgress,
   computeDurationBetween,
@@ -26,7 +27,7 @@ import {
   projectLatLngToSvg,
   reorderTasks,
 } from './plannerLogic';
-import { createInitialPlannerState } from '../data/seedData';
+import { createEmptyPlannerState, createInitialPlannerState } from '../data/seedData';
 import type {
   DailyHabit,
   DayTemplate,
@@ -48,7 +49,7 @@ test('computeDurationBetween and computeTodaySummary compute schedule metrics', 
     {
       id: '1',
       title: 'Morning planning',
-      icon: '☀️',
+      icon: 'sun',
       date: '2026-12-09',
       startTime: '09:00',
       endTime: '09:30',
@@ -62,7 +63,7 @@ test('computeDurationBetween and computeTodaySummary compute schedule metrics', 
     {
       id: '2',
       title: 'Deep build sprint',
-      icon: '💻',
+      icon: 'laptop',
       date: '2026-12-09',
       startTime: '10:30',
       endTime: '12:00',
@@ -87,7 +88,7 @@ test('computeDurationBetween and computeTodaySummary compute schedule metrics', 
 });
 
 test('reorderTasks swaps task order cleanly within the same day', () => {
-  const base = { icon: '⭐', endTime: '10:00', durationMinutes: 30, category: 'Code', repeat: 'None' as const, alarmEnabled: false, completed: false };
+  const base = { icon: 'star', endTime: '10:00', durationMinutes: 30, category: 'Code', repeat: 'None' as const, alarmEnabled: false, completed: false };
   const tasks: PlannerTask[] = [
     { ...base, id: 'a', title: 'A', date: '2026-12-09', startTime: '09:00', order: 0 },
     { ...base, id: 'b', title: 'B', date: '2026-12-09', startTime: '10:00', order: 1 },
@@ -204,7 +205,7 @@ test('computeHabitStreak handles consecutive streaks, freeze days, and morning g
   const habit: DailyHabit = {
     id: 'h1',
     title: 'Read',
-    icon: '📚',
+    icon: 'book',
     color: '#80EFE6',
     completedDates: ['2026-12-05', '2026-12-06', '2026-12-08'],
     freezeDates: ['2026-12-07'],
@@ -228,8 +229,8 @@ test('computeHabitStreak handles consecutive streaks, freeze days, and morning g
 test('buildHabitHeatmap builds aligned 12-week grid with intensity levels', () => {
   const anchor = new Date(2026, 11, 9); // Wed Dec 9 2026
   const habits: DailyHabit[] = [
-    { id: 'h1', title: 'A', icon: '☀️', color: '#FCE166', completedDates: ['2026-12-09', '2026-12-08'], freezeDates: [] },
-    { id: 'h2', title: 'B', icon: '📚', color: '#80EFE6', completedDates: ['2026-12-09'], freezeDates: [] },
+    { id: 'h1', title: 'A', icon: 'sun', color: '#FCE166', completedDates: ['2026-12-09', '2026-12-08'], freezeDates: [] },
+    { id: 'h2', title: 'B', icon: 'book', color: '#80EFE6', completedDates: ['2026-12-09'], freezeDates: [] },
   ];
 
   const cells = buildHabitHeatmap(habits, anchor, 12);
@@ -248,7 +249,7 @@ test('findTaskTimeConflicts and buildTasksFromTemplate handle overlaps and insta
     {
       id: 't1',
       title: 'Deep work',
-      icon: '💻',
+      icon: 'laptop',
       date: '2026-12-09',
       startTime: '10:00',
       endTime: '11:30',
@@ -271,11 +272,11 @@ test('findTaskTimeConflicts and buildTasksFromTemplate handle overlaps and insta
   const tpl: DayTemplate = {
     id: 'tpl-x',
     name: 'Test Day',
-    icon: '⚡',
+    icon: 'zap',
     color: '#80EFE6',
     blocks: [
-      { title: 'Block A', icon: '☀️', startTime: '08:00', endTime: '09:00', durationMinutes: 60, category: 'Health', alarmEnabled: true },
-      { title: 'Block B', icon: '💻', startTime: '10:00', endTime: '11:00', durationMinutes: 60, category: 'Code', alarmEnabled: false },
+      { title: 'Block A', icon: 'sun', startTime: '08:00', endTime: '09:00', durationMinutes: 60, category: 'Health', alarmEnabled: true },
+      { title: 'Block B', icon: 'laptop', startTime: '10:00', endTime: '11:00', durationMinutes: 60, category: 'Code', alarmEnabled: false },
     ],
   };
   const created = buildTasksFromTemplate(tpl, offsetDateKeyFrom('2026-12-09', 1), 2);
@@ -293,4 +294,44 @@ test('computeWeeklyReviewSummary aggregates 7-day metrics accurately', () => {
   assert.ok(summary.habitsHitPercent > 0);
   assert.ok(summary.dreamSaved > 0);
   assert.ok(summary.spotlightDream !== null);
+});
+
+test('computeDailyPlannerStreak computes genuine consecutive active days and resets cleanly when empty', () => {
+  const empty = createEmptyPlannerState();
+  assert.equal(empty.tasks.length, 0);
+  assert.equal(empty.habits.length, 0);
+  assert.equal(empty.transactions.length, 0);
+  assert.equal(empty.dreams.length, 0);
+  assert.equal(computeDailyPlannerStreak(empty.tasks, empty.habits, '2026-12-09'), 0);
+
+  const baseTask: Omit<PlannerTask, 'id' | 'date' | 'completed'> = {
+    title: 'Work',
+    icon: 'laptop',
+    startTime: '09:00',
+    endTime: '10:00',
+    durationMinutes: 60,
+    category: 'Code',
+    repeat: 'None',
+    alarmEnabled: false,
+    order: 0,
+  };
+
+  // Yesterday + 2 days ago done, today not done yet -> morning grace shows 2
+  const tasksMorning: PlannerTask[] = [
+    { ...baseTask, id: '1', date: '2026-12-08', completed: true },
+    { ...baseTask, id: '2', date: '2026-12-07', completed: true },
+    { ...baseTask, id: '3', date: '2026-12-09', completed: false },
+  ];
+  assert.equal(computeDailyPlannerStreak(tasksMorning, [], '2026-12-09'), 2);
+
+  // Complete today's task -> immediately bumps to 3
+  const tasksDoneToday = tasksMorning.map((t) => (t.id === '3' ? { ...t, completed: true } : t));
+  assert.equal(computeDailyPlannerStreak(tasksDoneToday, [], '2026-12-09'), 3);
+
+  // Gap breaks streak cleanly (today done, yesterday missed, 2 days ago done -> 1)
+  const tasksWithGap: PlannerTask[] = [
+    { ...baseTask, id: '1', date: '2026-12-07', completed: true },
+    { ...baseTask, id: '2', date: '2026-12-09', completed: true },
+  ];
+  assert.equal(computeDailyPlannerStreak(tasksWithGap, [], '2026-12-09'), 1);
 });

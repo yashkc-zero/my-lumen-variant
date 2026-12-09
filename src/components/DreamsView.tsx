@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowUpRight,
   Check,
   Compass,
   Download,
@@ -14,6 +15,7 @@ import {
   Settings,
   Share2,
   Sparkles,
+  Star,
   Trash2,
   Upload,
   X,
@@ -273,7 +275,10 @@ export const DreamsView: React.FC<DreamsViewProps> = ({
           role="status"
           className="fixed top-4 left-1/2 -translate-x-1/2 z-50 neo-card-sm rounded-[4px] bg-[#FCE166] text-[#18181A] px-4 py-2 text-xs sm:text-sm font-display font-extrabold whitespace-nowrap flex items-center gap-3 animate-sheet-pop"
         >
-          <span>🎉 {toastMsg}</span>
+          <span className="flex items-center gap-1.5">
+            <Sparkles className="w-4 h-4 shrink-0" />
+            {toastMsg}
+          </span>
           {toastShareDream && (
             <button
               type="button"
@@ -942,17 +947,19 @@ export const DreamsView: React.FC<DreamsViewProps> = ({
                             type="button"
                             onPointerDown={spawnTapRipple}
                             onClick={() => openEditModal(activeSpotlightDream)}
-                            className="neo-btn rounded-[4px] bg-[#FCE166] text-[#18181A] py-2.5 text-xs font-display font-bold"
+                            className="neo-btn rounded-[4px] bg-[#FCE166] text-[#18181A] py-2.5 text-xs font-display font-bold flex items-center justify-center gap-1"
                           >
-                            Edit dream ↗
+                            Edit dream
+                            <ArrowUpRight className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
                             onPointerDown={spawnTapRipple}
                             onClick={() => handleToggleDone(activeSpotlightDream)}
-                            className="neo-btn rounded-[4px] bg-[#80EFE6] text-[#18181A] py-2.5 text-xs font-display font-bold"
+                            className="neo-btn rounded-[4px] bg-[#80EFE6] text-[#18181A] py-2.5 text-xs font-display font-bold flex items-center justify-center gap-1"
                           >
-                            Mark achieved ✓
+                            Mark achieved
+                            <Check className="w-3.5 h-3.5 stroke-[3]" />
                           </button>
                         </div>
                       </>
@@ -1011,8 +1018,8 @@ export const DreamsView: React.FC<DreamsViewProps> = ({
             {subTab === 'settings' && (
               <div className="max-w-xl space-y-4">
                 <div className="neo-card rounded-[4px] bg-[#B4A4FF] dark:bg-[#2B2447] p-5 flex items-center gap-4 text-[#18181A] dark:text-[#F1EEFF]">
-                  <div className="w-12 h-12 rounded-[4px] bg-[#FCE166] border-2 border-[#18181A] flex items-center justify-center text-xl">
-                    ⭐
+                  <div className="w-12 h-12 rounded-[4px] bg-[#FCE166] border-2 border-[#18181A] flex items-center justify-center text-[#18181A]">
+                    <Star className="w-5 h-5 fill-[#18181A]" />
                   </div>
                   <div>
                     <h2 className="text-xl font-display font-extrabold">Dream Chaser</h2>

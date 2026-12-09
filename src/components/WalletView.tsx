@@ -335,24 +335,27 @@ export const WalletView: React.FC<WalletViewProps> = ({
               >
                 {formatCurrency(animatedBalance, settings.currency, 2)}
               </p>
-              <p className="mt-1 text-xs font-mono font-bold tabular-nums opacity-85">
-                ↗ {formatCurrency(totals.weeklyIncome, settings.currency, 2)} income this week
+              <p className="mt-1 text-xs font-mono font-bold tabular-nums opacity-85 flex items-center gap-1">
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                {formatCurrency(totals.weeklyIncome, settings.currency, 2)} income this week
               </p>
             </div>
 
             {/* Clean 2-Tile Hero Summary (Video Match: INCOME lime + SPENT pink) */}
             <div className="mt-4 grid grid-cols-2 gap-3 max-w-2xl">
               <div className="neo-card-sm rounded-[4px] bg-[#B9F27C] dark:bg-[#233317] p-3.5 text-[#18181A] dark:text-[#EFFCE0]">
-                <p className="text-[10px] font-mono tracking-[0.1em] font-bold opacity-80">
-                  ↓ INCOME
+                <p className="text-[10px] font-mono tracking-[0.1em] font-bold opacity-80 flex items-center gap-1">
+                  <ArrowDownLeft className="w-3 h-3" />
+                  INCOME
                 </p>
                 <p className="mt-1 text-xl sm:text-2xl font-mono font-extrabold tabular-nums">
                   {formatCurrency(animatedIncome, settings.currency, 0)}
                 </p>
               </div>
               <div className="neo-card-sm rounded-[4px] bg-[#FF94C2] dark:bg-[#3A1E2D] p-3.5 text-[#18181A] dark:text-[#FFEBF4]">
-                <p className="text-[10px] font-mono tracking-[0.1em] font-bold opacity-80">
-                  ↑ SPENT
+                <p className="text-[10px] font-mono tracking-[0.1em] font-bold opacity-80 flex items-center gap-1">
+                  <ArrowUpRight className="w-3 h-3" />
+                  SPENT
                 </p>
                 <p className="mt-1 text-xl sm:text-2xl font-mono font-extrabold tabular-nums">
                   {formatCurrency(animatedSpent, settings.currency, 0)}
@@ -453,13 +456,19 @@ export const WalletView: React.FC<WalletViewProps> = ({
                   {(totals.invested > 0 || totals.saved > 0) && (
                     <div className="grid grid-cols-2 gap-3">
                       <div className="neo-card-sm rounded-[4px] bg-[#8FE3F9] dark:bg-[#193038] p-3.5 text-[#18181A] dark:text-[#E9FAFF]">
-                        <p className="text-[10px] font-mono font-bold opacity-80">↗ INVESTED</p>
+                        <p className="text-[10px] font-mono font-bold opacity-80 flex items-center gap-1">
+                          <TrendingUp className="w-3 h-3" />
+                          INVESTED
+                        </p>
                         <p className="mt-1 text-lg font-mono font-extrabold tabular-nums">
                           {formatCurrency(totals.invested, settings.currency, 0)}
                         </p>
                       </div>
                       <div className="neo-card-sm rounded-[4px] bg-[#DFD8FF] dark:bg-[#27223B] p-3.5 text-[#18181A] dark:text-[#F1EEFF]">
-                        <p className="text-[10px] font-mono font-bold opacity-80">★ SAVED</p>
+                        <p className="text-[10px] font-mono font-bold opacity-80 flex items-center gap-1">
+                          <PiggyBank className="w-3 h-3" />
+                          SAVED
+                        </p>
                         <p className="mt-1 text-lg font-mono font-extrabold tabular-nums">
                           {formatCurrency(totals.saved, settings.currency, 0)}
                         </p>

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ArrowRight, CalendarCheck2, Clock, Sparkles, Wallet, X } from 'lucide-react';
+import { ArrowRight, CalendarCheck2, Clock, Cloud, Sparkles, Wallet, X } from 'lucide-react';
 import type { CurrencyCode, SatelliteSpace } from '../types';
 import { formatCurrency, formatTimerClock } from '../utils/plannerLogic';
 import { spawnTapRipple } from '../utils/tapRipple';
@@ -173,8 +173,15 @@ export const SpacesMenu: React.FC<SpacesMenuProps> = ({
         </div>
 
         <div className="pt-2 border-t-2 border-[#18181A]/15 dark:border-white/10 flex items-center justify-between gap-2">
-          <span className="text-[11px] font-mono opacity-70 truncate">
-            {cloudEmail ? `☁ Synced · ${cloudEmail}` : 'Saved on this device'}
+          <span className="text-[11px] font-mono opacity-70 truncate flex items-center gap-1.5">
+            {cloudEmail ? (
+              <>
+                <Cloud className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Synced · {cloudEmail}</span>
+              </>
+            ) : (
+              'Saved on this device'
+            )}
           </span>
           <PWAInstallButton compact />
         </div>

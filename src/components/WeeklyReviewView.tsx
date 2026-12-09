@@ -20,6 +20,7 @@ import {
 import { useCountUp } from '../hooks/useCountUp';
 import { spawnTapRipple } from '../utils/tapRipple';
 import type { PostcardPayload } from '../utils/postcardCanvas';
+import { LumenIcon } from './LumenIcon';
 
 interface WeeklyReviewViewProps {
   state: PlannerState;
@@ -279,8 +280,9 @@ export const WeeklyReviewView: React.FC<WeeklyReviewViewProps> = ({
                       className="neo-card-sm rounded-[4px] bg-white dark:bg-[#1E1E24] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-display font-bold truncate">
-                          {task.icon} {task.title}
+                        <p className="text-sm font-display font-bold flex items-center gap-2 min-w-0">
+                          <LumenIcon name={task.icon} className="w-4 h-4 shrink-0 opacity-80" />
+                          <span className="truncate">{task.title}</span>
                         </p>
                         <p className="text-xs font-mono opacity-65">
                           {task.date} · {task.startTime} · {task.category}

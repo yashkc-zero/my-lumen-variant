@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronUp, Flame, Plus, Snowflake, Trash2, X } from
 import type { DailyHabit } from '../types';
 import { computeHabitStreak } from '../utils/plannerLogic';
 import { spawnTapRipple } from '../utils/tapRipple';
+import { HABIT_ICON_OPTIONS, LumenIcon } from './LumenIcon';
 
 interface HabitsBarProps {
   todayKey: string;
@@ -13,7 +14,6 @@ interface HabitsBarProps {
   onDeleteHabit: (habitId: string) => void;
 }
 
-const HABIT_ICONS = ['☀️', '📚', '💧', '🌙', '🏃', '🧘', '✍️', '🥗', '💊', '🎸'];
 const HABIT_COLORS = ['#FCE166', '#80EFE6', '#B4A4FF', '#FF94C2', '#B9F27C', '#FFBA92'];
 
 export const HabitsBar: React.FC<HabitsBarProps> = ({
@@ -28,7 +28,7 @@ export const HabitsBar: React.FC<HabitsBarProps> = ({
   const [showAdd, setShowAdd] = useState(false);
   const [managing, setManaging] = useState(false);
   const [title, setTitle] = useState('');
-  const [icon, setIcon] = useState('☀️');
+  const [icon, setIcon] = useState<string>('sun');
   const [color, setColor] = useState(HABIT_COLORS[0]);
 
   const completedTodayCount = habits.filter((h) => h.completedDates.includes(todayKey)).length;
@@ -128,16 +128,20 @@ export const HabitsBar: React.FC<HabitsBarProps> = ({
           </div>
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1 flex-wrap">
-              {HABIT_ICONS.map((em) => (
+              {HABIT_ICON_OPTIONS.map((opt) => (
                 <button
-                  key={em}
+                  key={opt.id}
                   type="button"
-                  onClick={() => setIcon(em)}
-                  className={`w-7 h-7 rounded-[4px] text-sm flex items-center justify-center border-2 ${
-                    icon === em ? 'border-[#18181A] bg-[#FCE166]' : 'border-transparent'
+                  onClick={() => setIcon(opt.id)}
+                  aria-label={`Select ${opt.label} icon`}
+                  title={opt.label}
+                  className={`w-7 h-7 rounded-[4px] flex items-center justify-center border-2 ${
+                    icon === opt.id
+                      ? 'border-[#18181A] bg-[#FCE166] text-[#18181A]'
+                      : 'border-transparent hover:bg-black/5 dark:hover:bg-white/10'
                   }`}
                 >
-                  {em}
+                  <LumenIcon name={opt.id} className="w-3.5 h-3.5" />
                 </button>
               ))}
             </div>
@@ -199,7 +203,7 @@ export const HabitsBar: React.FC<HabitsBarProps> = ({
                       {streak.completedToday ? (
                         <Check className="w-3.5 h-3.5 stroke-[3]" />
                       ) : (
-                        <span aria-hidden="true">{habit.icon}</span>
+                        <LumenIcon name={habit.icon} className="w-3.5 h-3.5" />
                       )}
                     </span>
                     <span

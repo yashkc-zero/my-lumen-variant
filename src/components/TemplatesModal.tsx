@@ -3,6 +3,7 @@ import { Layers, Plus, Trash2, X } from 'lucide-react';
 import type { DayTemplate, PlannerTask } from '../types';
 import { formatDuration, formatTime12h } from '../utils/plannerLogic';
 import { spawnTapRipple } from '../utils/tapRipple';
+import { LumenIcon, TEMPLATE_ICON_OPTIONS } from './LumenIcon';
 
 interface TemplatesModalProps {
   isOpen: boolean;
@@ -16,7 +17,6 @@ interface TemplatesModalProps {
 }
 
 const TEMPLATE_COLORS = ['#80EFE6', '#B9F27C', '#FCE166', '#FF94C2', '#B4A4FF'];
-const TEMPLATE_ICONS = ['⚡', '🌿', '🚀', '📚', '🏋️', '🎯'];
 
 export const TemplatesModal: React.FC<TemplatesModalProps> = ({
   isOpen,
@@ -30,7 +30,7 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
 }) => {
   const [savingNew, setSavingNew] = useState(false);
   const [name, setName] = useState('');
-  const [icon, setIcon] = useState('⚡');
+  const [icon, setIcon] = useState<string>('zap');
   const [color, setColor] = useState(TEMPLATE_COLORS[0]);
 
   if (!isOpen) return null;
@@ -136,16 +136,20 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
                 </div>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1">
-                    {TEMPLATE_ICONS.map((em) => (
+                    {TEMPLATE_ICON_OPTIONS.map((opt) => (
                       <button
-                        key={em}
+                        key={opt.id}
                         type="button"
-                        onClick={() => setIcon(em)}
-                        className={`w-7 h-7 rounded-[4px] text-sm border-2 ${
-                          icon === em ? 'border-[#18181A] bg-[#FCE166]' : 'border-transparent'
+                        onClick={() => setIcon(opt.id)}
+                        aria-label={`Select ${opt.label} icon`}
+                        title={opt.label}
+                        className={`w-7 h-7 rounded-[4px] flex items-center justify-center border-2 ${
+                          icon === opt.id
+                            ? 'border-[#18181A] bg-[#FCE166] text-[#18181A]'
+                            : 'border-transparent hover:bg-black/5 dark:hover:bg-white/10'
                         }`}
                       >
-                        {em}
+                        <LumenIcon name={opt.id} className="w-3.5 h-3.5" />
                       </button>
                     ))}
                   </div>
@@ -187,10 +191,10 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className="w-10 h-10 rounded-[4px] border-2 border-[#18181A] flex items-center justify-center text-lg shrink-0"
+                        className="w-10 h-10 rounded-[4px] border-2 border-[#18181A] flex items-center justify-center text-[#18181A] shrink-0"
                         style={{ backgroundColor: tpl.color }}
                       >
-                        {tpl.icon}
+                        <LumenIcon name={tpl.icon} className="w-5 h-5" />
                       </span>
                       <div className="min-w-0">
                         <h3 className="text-sm font-display font-extrabold truncate">{tpl.name}</h3>
@@ -229,8 +233,9 @@ export const TemplatesModal: React.FC<TemplatesModalProps> = ({
                         key={`${tpl.id}-b-${i}`}
                         className="text-xs flex items-center justify-between gap-2 opacity-80"
                       >
-                        <span className="truncate">
-                          {b.icon} {b.title}
+                        <span className="flex items-center gap-1.5 truncate">
+                          <LumenIcon name={b.icon} className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                          <span className="truncate">{b.title}</span>
                         </span>
                         <span className="font-mono text-[11px] opacity-70 tabular-nums shrink-0">
                           {formatTime12h(b.startTime)}

@@ -9,6 +9,7 @@ import {
   timeToMinutes,
   toDateKey,
 } from '../utils/plannerLogic';
+import { LumenIcon } from './LumenIcon';
 
 interface CalendarViewProps {
   todayKey: string;
@@ -363,7 +364,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       task.completed ? 'bg-[#B9F27C] text-[#18181A]' : 'bg-white dark:bg-[#17171A]'
                     }`}
                   >
-                    {task.completed ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <span className="text-xs">{task.icon}</span>}
+                    {task.completed ? (
+                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                    ) : (
+                      <LumenIcon name={task.icon} className="w-3.5 h-3.5" />
+                    )}
                   </button>
                   <div className="min-w-0 flex-1">
                     <p className={`text-sm font-bold truncate ${task.completed ? 'line-through opacity-60' : ''}`}>

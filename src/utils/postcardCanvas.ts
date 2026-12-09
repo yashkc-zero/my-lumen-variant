@@ -167,10 +167,26 @@ export function renderPostcardDataUrl(
     ctx.fillText(dream.category.toUpperCase(), 142, 384);
 
     if (dream.location) {
+      // Crisp geometric vector map pin (zero emojis)
+      ctx.save();
+      const px = 380;
+      const py = 381;
+      ctx.fillStyle = '#18181A';
+      ctx.beginPath();
+      ctx.arc(px, py - 4, 9, Math.PI, 0, false);
+      ctx.lineTo(px, py + 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = dream.cardColor || '#FF94C2';
+      ctx.beginPath();
+      ctx.arc(px, py - 4, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
       ctx.fillStyle = '#18181A';
       ctx.font = '700 24px "JetBrains Mono", monospace';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`📍 ${dream.location.slice(0, 26)}`, 370, 384);
+      ctx.fillText(dream.location.slice(0, 26), 400, 384);
     }
 
     // Dream Title

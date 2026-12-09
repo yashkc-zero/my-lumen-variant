@@ -10,10 +10,16 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { DailyHabit, PlannerSettings, PlannerTask } from '../types';
-import { computeTodaySummary, formatDuration, formatTime12h } from '../utils/plannerLogic';
+import {
+  computeDailyPlannerStreak,
+  computeTodaySummary,
+  formatDuration,
+  formatTime12h,
+} from '../utils/plannerLogic';
 import { spawnTapRipple } from '../utils/tapRipple';
 import { ClockHeroCard } from './ClockHeroCard';
 import { HabitsBar } from './HabitsBar';
+import { LumenIcon } from './LumenIcon';
 
 interface TodayViewProps {
   todayKey: string;
@@ -64,6 +70,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     .sort((a, b) => a.order - b.order || a.startTime.localeCompare(b.startTime));
 
   const summary = computeTodaySummary(tasks, todayKey, settings.dayStartHour, settings.dayEndHour);
+  const realStreakDays = computeDailyPlannerStreak(tasks, habits, todayKey);
 
   const handlePushTomorrow = (task: PlannerTask) => {
     onRescheduleTaskToTomorrow(task.id);
@@ -132,11 +139,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 lg:sticky lg:top-20">
           <ClockHeroCard
-            streakDays={settings.streakDays}
+            streakDays={realStreakDays}
             completedCount={summary.completedCount}
             totalCount={summary.totalCount}
             dayStartHour={settings.dayStartHour}
             dayEndHour={settings.dayEndHour}
+            todayTasks={todayTasks}
           />
         </div>
 
@@ -243,9 +251,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         {task.completed ? (
                           <Check className="w-4 h-4 stroke-[3]" />
                         ) : (
-                          <span className="text-sm leading-none" aria-hidden="true">
-                            {task.icon}
-                          </span>
+                          <LumenIcon name={task.icon} className="w-4 h-4" />
                         )}
                       </button>
 

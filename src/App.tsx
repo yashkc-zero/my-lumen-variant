@@ -7,8 +7,10 @@ import {
   Menu,
   Moon,
   Plus,
+  RotateCcw,
   Sun,
   User,
+  X,
 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from './firebase';
@@ -22,6 +24,8 @@ import {
   deleteTemplateDoc,
   deleteTransactionDoc,
   ensureCloudWorkspaceBootstrapped,
+  formatCloudSyncError,
+  replaceUserCloudWorkspace,
   signInWithGoogle,
   signOutCloud,
   subscribeToUserWorkspace,
@@ -32,6 +36,7 @@ import {
   upsertTaskDoc,
   upsertTemplateDoc,
   upsertTransactionDoc,
+  type CloudErrorDetail,
   type CloudSyncStatus,
 } from './services/cloudSync';
 import type {
@@ -48,7 +53,7 @@ import type {
   WalletTransaction,
   WeeklyReviewRecord,
 } from './types';
-import { createInitialPlannerState } from './data/seedData';
+import { createEmptyPlannerState, createInitialPlannerState } from './data/seedData';
 import {
   buildTasksFromTemplate,
   computeWalletTotals,
@@ -71,6 +76,7 @@ import { TaskModal } from './components/TaskModal';
 import { TemplatesModal } from './components/TemplatesModal';
 import { PostcardModal } from './components/PostcardModal';
 import { SpacesMenu } from './components/SpacesMenu';
+import { ConfirmDialog, type ConfirmDialogState } from './components/ConfirmDialog';
 import { OfflineIndicator } from './components/PWAControls';
 
 const STORAGE_KEY = 'lumen_daily_planner_state_v2';
@@ -133,11 +139,36 @@ export function App() {
   const [taskModalDate, setTaskModalDate] = useState(() => toDateKey(new Date()));
   const [templatesModalDate, setTemplatesModalDate] = useState<string | null>(null);
   const [postcardPayload, setPostcardPayload] = useState<PostcardPayload | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+  const [undoToast, setUndoToast] = useState<{
+    id: number;
+    message: string;
+    onUndo: () => void;
+  } | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+
+  const pushUndoToast = useCallback((message: string, onUndo: () => void, durationMs = 6500) => {
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    const toastId = Date.now();
+    setUndoToast({ id: toastId, message, onUndo });
+    undoTimerRef.current = window.setTimeout(() => {
+      setUndoToast((curr) => (curr?.id === toastId ? null : curr));
+      undoTimerRef.current = null;
+    }, durationMs);
+  }, []);
+
+  const dismissUndoToast = useCallback(() => {
+    if (undoTimerRef.current) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setUndoToast(null);
+  }, []);
 
   // Firebase Live Cloud Sync state
   const [cloudUser, setCloudUser] = useState<CloudUserInfo | null>(null);
   const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus>('offline');
-  const [cloudError, setCloudError] = useState<string | null>(null);
+  const [cloudError, setCloudError] = useState<CloudErrorDetail | null>(null);
   const settingsDebounceRef = useRef<number | null>(null);
   const cloudUidRef = useRef<string | null>(null);
   cloudUidRef.current = cloudUser?.uid ?? null;
@@ -164,7 +195,7 @@ export function App() {
       .catch((err) => {
         console.error('Cloud sync write error:', err);
         setCloudStatus('error');
-        setCloudError('Cloud sync paused — changes are safely saved on this device.');
+        setCloudError(formatCloudSyncError(err));
       });
   }, []);
 
@@ -214,15 +245,15 @@ export function App() {
             setCloudStatus('synced');
             setCloudError(null);
           },
-          onError: () => {
+          onError: (err) => {
             setCloudStatus('error');
-            setCloudError('Unable to reach cloud sync — continuing locally.');
+            setCloudError(formatCloudSyncError(err));
           },
         });
       } catch (err) {
         console.error('Cloud bootstrap failed:', err);
         setCloudStatus('error');
-        setCloudError('Cloud sync could not initialize — your data remains safe on this device.');
+        setCloudError(formatCloudSyncError(err));
       }
     });
 
@@ -239,17 +270,25 @@ export function App() {
     try {
       await signInWithGoogle();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Google sign-in was cancelled.';
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      const msg = err instanceof Error ? err.message : '';
       setCloudStatus('offline');
-      setCloudError(msg.includes('popup-closed') ? null : 'Could not complete Google sign-in.');
+      if (code.includes('popup-closed') || code.includes('cancelled-popup') || msg.includes('popup-closed')) {
+        setCloudError(null);
+      } else {
+        setCloudError(formatCloudSyncError(err));
+      }
     }
   };
 
   const handleSignOutGoogle = async () => {
     try {
       await signOutCloud();
-    } catch {
-      setCloudError('Could not sign out right now.');
+    } catch (err) {
+      setCloudError(formatCloudSyncError(err));
     }
   };
 
@@ -402,11 +441,25 @@ export function App() {
   };
 
   const handleDeleteTask = (id: string) => {
-    setState((prev) => ({
-      ...prev,
-      tasks: prev.tasks.filter((t) => t.id !== id),
-    }));
-    runCloudOp((uid) => deleteTaskDoc(uid, id));
+    const target = stateRef.current.tasks.find((t) => t.id === id);
+    if (!target) return;
+    setConfirmDialog({
+      title: 'Delete task?',
+      message: `Remove "${target.title}" from your schedule? You can undo right after.`,
+      confirmLabel: 'Delete task',
+      tone: 'danger',
+      onConfirm: () => {
+        setState((prev) => ({
+          ...prev,
+          tasks: prev.tasks.filter((t) => t.id !== id),
+        }));
+        runCloudOp((uid) => deleteTaskDoc(uid, id));
+        pushUndoToast(`Deleted "${target.title}"`, () => {
+          setState((prev) => ({ ...prev, tasks: [...prev.tasks, target] }));
+          runCloudOp((uid) => upsertTaskDoc(uid, target));
+        });
+      },
+    });
   };
 
   const handleReorderTask = (id: string, direction: 'up' | 'down') => {
@@ -484,8 +537,22 @@ export function App() {
   };
 
   const handleDeleteHabit = (habitId: string) => {
-    setState((prev) => ({ ...prev, habits: prev.habits.filter((h) => h.id !== habitId) }));
-    runCloudOp((uid) => deleteHabitDoc(uid, habitId));
+    const target = stateRef.current.habits.find((h) => h.id === habitId);
+    if (!target) return;
+    setConfirmDialog({
+      title: 'Delete daily habit?',
+      message: `Remove "${target.title}" and its streak history? You can undo right after.`,
+      confirmLabel: 'Delete habit',
+      tone: 'danger',
+      onConfirm: () => {
+        setState((prev) => ({ ...prev, habits: prev.habits.filter((h) => h.id !== habitId) }));
+        runCloudOp((uid) => deleteHabitDoc(uid, habitId));
+        pushUndoToast(`Deleted habit "${target.title}"`, () => {
+          setState((prev) => ({ ...prev, habits: [...prev.habits, target] }));
+          runCloudOp((uid) => upsertHabitDoc(uid, target));
+        });
+      },
+    });
   };
 
   // Day Template handlers
@@ -523,11 +590,25 @@ export function App() {
   };
 
   const handleDeleteTemplate = (templateId: string) => {
-    setState((prev) => ({
-      ...prev,
-      templates: prev.templates.filter((t) => t.id !== templateId),
-    }));
-    runCloudOp((uid) => deleteTemplateDoc(uid, templateId));
+    const target = stateRef.current.templates.find((t) => t.id === templateId);
+    if (!target) return;
+    setConfirmDialog({
+      title: 'Delete day template?',
+      message: `Remove "${target.name}" (${target.blocks.length} blocks)? You can undo right after.`,
+      confirmLabel: 'Delete template',
+      tone: 'danger',
+      onConfirm: () => {
+        setState((prev) => ({
+          ...prev,
+          templates: prev.templates.filter((t) => t.id !== templateId),
+        }));
+        runCloudOp((uid) => deleteTemplateDoc(uid, templateId));
+        pushUndoToast(`Deleted template "${target.name}"`, () => {
+          setState((prev) => ({ ...prev, templates: [target, ...prev.templates] }));
+          runCloudOp((uid) => upsertTemplateDoc(uid, target));
+        });
+      },
+    });
   };
 
   // Wallet handlers
@@ -541,11 +622,25 @@ export function App() {
   };
 
   const handleDeleteTransaction = (id: string) => {
-    setState((prev) => ({
-      ...prev,
-      transactions: prev.transactions.filter((tx) => tx.id !== id),
-    }));
-    runCloudOp((uid) => deleteTransactionDoc(uid, id));
+    const target = stateRef.current.transactions.find((tx) => tx.id === id);
+    if (!target) return;
+    setConfirmDialog({
+      title: 'Delete wallet entry?',
+      message: `Remove "${target.description}" from your wallet history? You can undo right after.`,
+      confirmLabel: 'Delete entry',
+      tone: 'danger',
+      onConfirm: () => {
+        setState((prev) => ({
+          ...prev,
+          transactions: prev.transactions.filter((tx) => tx.id !== id),
+        }));
+        runCloudOp((uid) => deleteTransactionDoc(uid, id));
+        pushUndoToast(`Deleted "${target.description}"`, () => {
+          setState((prev) => ({ ...prev, transactions: [target, ...prev.transactions] }));
+          runCloudOp((uid) => upsertTransactionDoc(uid, target));
+        });
+      },
+    });
   };
 
   const handleAddRecurring = (rule: Omit<RecurringRule, 'id'>) => {
@@ -558,14 +653,28 @@ export function App() {
   };
 
   const handleDeleteRecurring = (id: string) => {
-    setState((prev) => ({
-      ...prev,
-      recurringRules: prev.recurringRules.filter((r) => r.id !== id),
-    }));
-    runCloudOp((uid) => deleteRecurringRuleDoc(uid, id));
+    const target = stateRef.current.recurringRules.find((r) => r.id === id);
+    if (!target) return;
+    setConfirmDialog({
+      title: 'Delete recurring rule?',
+      message: `Remove recurring entry "${target.title}"? You can undo right after.`,
+      confirmLabel: 'Delete rule',
+      tone: 'danger',
+      onConfirm: () => {
+        setState((prev) => ({
+          ...prev,
+          recurringRules: prev.recurringRules.filter((r) => r.id !== id),
+        }));
+        runCloudOp((uid) => deleteRecurringRuleDoc(uid, id));
+        pushUndoToast(`Deleted recurring "${target.title}"`, () => {
+          setState((prev) => ({ ...prev, recurringRules: [...prev.recurringRules, target] }));
+          runCloudOp((uid) => upsertRecurringRuleDoc(uid, target));
+        });
+      },
+    });
   };
 
-  // Dream Jar handlers + Wallet ↔ Dream Vault bridge
+  // Dream Jar handlers + Wallet & Dream Vault bridge
   const handleAddDream = (dream: Omit<DreamItem, 'id'>) => {
     const newDream: DreamItem = { ...dream, id: `dream-${Date.now()}` };
     setState((prev) => ({
@@ -587,17 +696,84 @@ export function App() {
   };
 
   const handleDeleteDream = (id: string) => {
-    setState((prev) => ({
-      ...prev,
-      dreams: prev.dreams.filter((d) => d.id !== id),
-    }));
-    runCloudOp((uid) => deleteDreamDoc(uid, id));
+    const target = stateRef.current.dreams.find((d) => d.id === id);
+    if (!target) return;
+    setConfirmDialog({
+      title: 'Delete dream?',
+      message: `Remove "${target.title}" from your Dream Jar? You can undo right after.`,
+      confirmLabel: 'Delete dream',
+      tone: 'danger',
+      onConfirm: () => {
+        setState((prev) => ({
+          ...prev,
+          dreams: prev.dreams.filter((d) => d.id !== id),
+        }));
+        runCloudOp((uid) => deleteDreamDoc(uid, id));
+        pushUndoToast(`Deleted "${target.title}"`, () => {
+          setState((prev) => ({ ...prev, dreams: [target, ...prev.dreams] }));
+          runCloudOp((uid) => upsertDreamDoc(uid, target));
+        });
+      },
+    });
   };
 
   const handleClearAllDreams = () => {
-    const ids = stateRef.current.dreams.map((d) => d.id);
+    const previousDreams = [...stateRef.current.dreams];
+    if (previousDreams.length === 0) return;
     setState((prev) => ({ ...prev, dreams: [] }));
-    ids.forEach((id) => runCloudOp((uid) => deleteDreamDoc(uid, id)));
+    previousDreams.forEach((d) => runCloudOp((uid) => deleteDreamDoc(uid, d.id)));
+    pushUndoToast(`Cleared ${previousDreams.length} dreams`, () => {
+      setState((prev) => ({ ...prev, dreams: previousDreams }));
+      previousDreams.forEach((d) => runCloudOp((uid) => upsertDreamDoc(uid, d)));
+    });
+  };
+
+  const handleStartFresh = () => {
+    setConfirmDialog({
+      title: 'Start completely fresh?',
+      message:
+        'This clears all tasks, habits, templates, wallet entries, dreams, focus logs, and reviews so your planner starts completely empty. Your display name and theme are preserved, and you can undo right after.',
+      confirmLabel: 'Clear everything',
+      tone: 'danger',
+      onConfirm: () => {
+        const snapshot = stateRef.current;
+        const empty = createEmptyPlannerState(snapshot.settings);
+        setState(empty);
+        runCloudOp((uid) => replaceUserCloudWorkspace(uid, empty));
+        pushUndoToast(
+          'Workspace cleared — starting fresh',
+          () => {
+            setState(snapshot);
+            runCloudOp((uid) => replaceUserCloudWorkspace(uid, snapshot));
+          },
+          8000
+        );
+      },
+    });
+  };
+
+  const handleLoadDemoData = () => {
+    setConfirmDialog({
+      title: 'Load demo sample data?',
+      message:
+        'This replaces your current data with sample tasks, habits, wallet entries, and dreams so you can explore features. You can undo right after.',
+      confirmLabel: 'Load demo data',
+      tone: 'accent',
+      onConfirm: () => {
+        const snapshot = stateRef.current;
+        const demo = createInitialPlannerState();
+        setState(demo);
+        runCloudOp((uid) => replaceUserCloudWorkspace(uid, demo));
+        pushUndoToast(
+          'Demo sample data loaded',
+          () => {
+            setState(snapshot);
+            runCloudOp((uid) => replaceUserCloudWorkspace(uid, snapshot));
+          },
+          8000
+        );
+      },
+    });
   };
 
   const handleFundDream = (dreamId: string, amount: number) => {
@@ -874,7 +1050,8 @@ export function App() {
                 onSignInGoogle={handleSignInGoogle}
                 onSignOutGoogle={handleSignOutGoogle}
                 onUpdateSettings={handleUpdateSettings}
-                onResetDemoData={() => setState(createInitialPlannerState())}
+                onStartFresh={handleStartFresh}
+                onLoadDemoData={handleLoadDemoData}
                 onOpenSpace={openSpace}
               />
             )}
@@ -1084,6 +1261,42 @@ export function App() {
         defaultTheme={state.settings.theme}
         onClose={() => setPostcardPayload(null)}
       />
+
+      {/* Global Confirmation Dialog for All Destructive Actions */}
+      <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
+
+      {/* Global Undo Toast for All Deletes & Resets */}
+      {undoToast && (
+        <div
+          role="status"
+          data-testid="global-undo-toast"
+          className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[75] neo-card-sm rounded-[4px] bg-[#18181A] dark:bg-[#FCE166] text-[#FAF7F0] dark:text-[#18181A] px-4 py-2.5 flex items-center gap-3 text-xs font-display font-bold animate-sheet-pop max-w-[92vw]"
+        >
+          <span className="truncate max-w-[200px] sm:max-w-xs">{undoToast.message}</span>
+          <button
+            type="button"
+            onPointerDown={spawnTapRipple}
+            onClick={() => {
+              const fn = undoToast.onUndo;
+              dismissUndoToast();
+              fn();
+            }}
+            data-testid="global-undo-btn"
+            className="rounded-[4px] border-2 border-[#FAF7F0] dark:border-[#18181A] bg-[#FCE166] dark:bg-white text-[#18181A] px-2.5 py-1 text-[11px] font-mono font-extrabold flex items-center gap-1 whitespace-nowrap shrink-0"
+          >
+            <RotateCcw className="w-3 h-3" />
+            Undo
+          </button>
+          <button
+            type="button"
+            onClick={dismissUndoToast}
+            aria-label="Dismiss undo notification"
+            className="w-6 h-6 rounded-[4px] hover:bg-white/15 dark:hover:bg-black/10 flex items-center justify-center shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Offline Connectivity Banner */}
       <OfflineIndicator />

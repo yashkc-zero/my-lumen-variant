@@ -877,3 +877,64 @@ export function computeWeeklyReviewSummary(
     spotlightDream,
   };
 }
+
+/**
+ * Computes the genuine consecutive day streak across completed tasks and daily habits.
+ * - A day counts as active if at least one scheduled task is completed OR at least one habit is checked off.
+ * - Includes morning grace: if nothing is completed yet today, counts the active streak ending yesterday.
+ * - Pure rest days (all tracked habits frozen) bridge the streak without incrementing it.
+ */
+export function computeDailyPlannerStreak(
+  tasks: PlannerTask[],
+  habits: DailyHabit[],
+  todayKey: string
+): number {
+  const activeDates = new Set<string>();
+  for (const task of tasks) {
+    if (task.completed && task.date) {
+      activeDates.add(task.date);
+    }
+  }
+  for (const habit of habits) {
+    for (const dateKey of habit.completedDates) {
+      if (dateKey) activeDates.add(dateKey);
+    }
+  }
+
+  const freezeDates = new Set<string>();
+  if (habits.length > 0) {
+    const freezeCount = new Map<string, number>();
+    for (const habit of habits) {
+      for (const dateKey of new Set(habit.freezeDates)) {
+        freezeCount.set(dateKey, (freezeCount.get(dateKey) ?? 0) + 1);
+      }
+    }
+    for (const [dateKey, count] of freezeCount.entries()) {
+      if (count >= habits.length) freezeDates.add(dateKey);
+    }
+  }
+
+  let cursor = todayKey;
+  if (!activeDates.has(todayKey) && !freezeDates.has(todayKey)) {
+    const yesterday = offsetDateKeyFrom(todayKey, -1);
+    if (!activeDates.has(yesterday) && !freezeDates.has(yesterday)) {
+      return 0;
+    }
+    cursor = yesterday;
+  }
+
+  let streak = 0;
+  for (let i = 0; i < 366; i++) {
+    const key = offsetDateKeyFrom(cursor, -i);
+    if (activeDates.has(key)) {
+      streak += 1;
+    } else if (freezeDates.has(key)) {
+      continue;
+    } else {
+      break;
+    }
+  }
+
+  return streak;
+}
+

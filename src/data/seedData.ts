@@ -1,10 +1,46 @@
-import type { PlannerState } from '../types';
+import type { PlannerSettings, PlannerState } from '../types';
 import { toDateKey } from '../utils/plannerLogic';
 
 function offsetDateKey(daysOffset: number): string {
   const now = new Date();
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysOffset);
   return toDateKey(d);
+}
+
+export function createEmptyPlannerState(
+  currentSettings?: Partial<PlannerSettings>
+): PlannerState {
+  return {
+    tasks: [],
+    habits: [],
+    templates: [],
+    transactions: [],
+    recurringRules: [],
+    dreams: [],
+    focusHistory: [],
+    weeklyReviews: [],
+    settings: {
+      userName: currentSettings?.userName?.trim() || 'Yash',
+      theme: currentSettings?.theme ?? 'light',
+      accent: currentSettings?.accent ?? 'pink',
+      currency: currentSettings?.currency ?? 'INR',
+      startingBalance: 0,
+      walletSetupComplete: false,
+      monthlyBudget: 0,
+      dayStartHour: currentSettings?.dayStartHour ?? 8,
+      dayEndHour: currentSettings?.dayEndHour ?? 20,
+      streakDays: 0,
+      alarmSound: currentSettings?.alarmSound ?? 'Morning Radiance',
+      weeklyIntention: '',
+      customTaskCategories: [],
+      customWalletCategories: {
+        income: [],
+        spend: [],
+        investment: [],
+        savings: [],
+      },
+    },
+  };
 }
 
 export function createInitialPlannerState(): PlannerState {
@@ -20,7 +56,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'task-1',
         title: 'Morning sunlight walk & stretch',
-        icon: '☀️',
+        icon: 'sun',
         date: today,
         startTime: '08:15',
         endTime: '08:45',
@@ -35,7 +71,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'task-2',
         title: 'Product architecture sprint',
-        icon: '💻',
+        icon: 'laptop',
         date: today,
         startTime: '10:00',
         endTime: '11:30',
@@ -50,7 +86,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'task-3',
         title: 'Client design review call',
-        icon: '🎯',
+        icon: 'target',
         date: today,
         startTime: '13:30',
         endTime: '14:15',
@@ -65,7 +101,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'task-4',
         title: 'Review monthly budget & investments',
-        icon: '💰',
+        icon: 'wallet',
         date: today,
         startTime: '16:30',
         endTime: '17:00',
@@ -80,7 +116,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'task-5',
         title: 'Evening strength training',
-        icon: '🏋️',
+        icon: 'dumbbell',
         date: today,
         startTime: '18:30',
         endTime: '19:20',
@@ -94,7 +130,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'task-6',
         title: 'Deep writing block — Q1 roadmap',
-        icon: '✍️',
+        icon: 'pen',
         date: yesterday,
         startTime: '09:30',
         endTime: '11:30',
@@ -108,7 +144,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'task-7',
         title: 'Team standup & triage',
-        icon: '⚡',
+        icon: 'zap',
         date: yesterday,
         startTime: '12:00',
         endTime: '12:45',
@@ -122,7 +158,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'task-8',
         title: 'UI polish & accessibility audit',
-        icon: '🎨',
+        icon: 'palette',
         date: twoDaysAgo,
         startTime: '10:00',
         endTime: '11:30',
@@ -136,7 +172,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'task-9',
         title: 'Reading session — creative systems',
-        icon: '📚',
+        icon: 'book',
         date: threeDaysAgo,
         startTime: '19:00',
         endTime: '19:45',
@@ -150,7 +186,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'task-10',
         title: 'Ship release candidate v1.2',
-        icon: '🚀',
+        icon: 'rocket',
         date: tomorrow,
         startTime: '11:00',
         endTime: '12:15',
@@ -164,7 +200,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'task-11',
         title: 'Weekend grocery & meal prep',
-        icon: '🥗',
+        icon: 'utensils',
         date: inThreeDays,
         startTime: '10:30',
         endTime: '11:30',
@@ -180,7 +216,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'habit-1',
         title: 'Morning sunlight',
-        icon: '☀️',
+        icon: 'sun',
         color: '#FCE166',
         completedDates: [
           offsetDateKey(-13),
@@ -201,7 +237,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'habit-2',
         title: 'Read 20 pages',
-        icon: '📚',
+        icon: 'book',
         color: '#80EFE6',
         completedDates: [
           offsetDateKey(-11),
@@ -219,7 +255,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'habit-3',
         title: 'Hydrate 2.5L',
-        icon: '💧',
+        icon: 'droplets',
         color: '#B4A4FF',
         completedDates: [
           offsetDateKey(-12),
@@ -235,7 +271,7 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'habit-4',
         title: 'No screens after 10pm',
-        icon: '🌙',
+        icon: 'moon',
         color: '#FF94C2',
         completedDates: [
           offsetDateKey(-10),
@@ -251,12 +287,12 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'tpl-1',
         name: 'Weekday Deep Work',
-        icon: '⚡',
+        icon: 'zap',
         color: '#80EFE6',
         blocks: [
           {
             title: 'Morning sunlight walk & daily plan',
-            icon: '☀️',
+            icon: 'sun',
             startTime: '08:15',
             endTime: '08:45',
             durationMinutes: 30,
@@ -265,7 +301,7 @@ export function createInitialPlannerState(): PlannerState {
           },
           {
             title: 'Deep focus build sprint',
-            icon: '💻',
+            icon: 'laptop',
             startTime: '09:30',
             endTime: '11:30',
             durationMinutes: 120,
@@ -275,7 +311,7 @@ export function createInitialPlannerState(): PlannerState {
           },
           {
             title: 'Calls, reviews & inbox triage',
-            icon: '🎯',
+            icon: 'target',
             startTime: '14:00',
             endTime: '15:00',
             durationMinutes: 60,
@@ -284,7 +320,7 @@ export function createInitialPlannerState(): PlannerState {
           },
           {
             title: 'Evening strength or mobility',
-            icon: '🏋️',
+            icon: 'dumbbell',
             startTime: '18:30',
             endTime: '19:20',
             durationMinutes: 50,
@@ -296,12 +332,12 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'tpl-2',
         name: 'Weekend Reset',
-        icon: '🌿',
+        icon: 'leaf',
         color: '#B9F27C',
         blocks: [
           {
             title: 'Slow coffee & weekly reflection',
-            icon: '☕',
+            icon: 'coffee',
             startTime: '09:00',
             endTime: '09:45',
             durationMinutes: 45,
@@ -310,7 +346,7 @@ export function createInitialPlannerState(): PlannerState {
           },
           {
             title: 'Grocery run & meal prep',
-            icon: '🥗',
+            icon: 'utensils',
             startTime: '11:00',
             endTime: '12:30',
             durationMinutes: 90,
@@ -319,7 +355,7 @@ export function createInitialPlannerState(): PlannerState {
           },
           {
             title: 'Budget & Dream Jar check-in',
-            icon: '💰',
+            icon: 'wallet',
             startTime: '16:00',
             endTime: '16:30',
             durationMinutes: 30,
@@ -328,7 +364,7 @@ export function createInitialPlannerState(): PlannerState {
           },
           {
             title: 'Sunset walk & reading block',
-            icon: '📚',
+            icon: 'book',
             startTime: '18:00',
             endTime: '19:00',
             durationMinutes: 60,
@@ -340,12 +376,12 @@ export function createInitialPlannerState(): PlannerState {
       {
         id: 'tpl-3',
         name: 'Sprint Day',
-        icon: '🚀',
+        icon: 'rocket',
         color: '#FCE166',
         blocks: [
           {
             title: 'Zero-inbox & priority lock',
-            icon: '📋',
+            icon: 'clipboard',
             startTime: '08:30',
             endTime: '09:00',
             durationMinutes: 30,
@@ -354,7 +390,7 @@ export function createInitialPlannerState(): PlannerState {
           },
           {
             title: 'Core build block I',
-            icon: '💻',
+            icon: 'laptop',
             startTime: '09:30',
             endTime: '11:30',
             durationMinutes: 120,
@@ -363,7 +399,7 @@ export function createInitialPlannerState(): PlannerState {
           },
           {
             title: 'Core build block II',
-            icon: '🎨',
+            icon: 'palette',
             startTime: '13:30',
             endTime: '15:30',
             durationMinutes: 120,
@@ -372,7 +408,7 @@ export function createInitialPlannerState(): PlannerState {
           },
           {
             title: 'Ship check & clean wrap-up',
-            icon: '🚀',
+            icon: 'rocket',
             startTime: '16:30',
             endTime: '17:15',
             durationMinutes: 45,
@@ -594,7 +630,7 @@ export function createInitialPlannerState(): PlannerState {
       monthlyBudget: 15000,
       dayStartHour: 8,
       dayEndHour: 20,
-      streakDays: 6,
+      streakDays: 0,
       alarmSound: 'Morning Radiance',
       weeklyIntention: 'Ship cleanly, move daily, and protect deep mornings.',
       customTaskCategories: [],

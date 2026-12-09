@@ -1,12 +1,9 @@
 {
-  "projectId": "eloquent-line-8t3g1",
-  "appId": "1:133300457671:web:874f7f9cc2d6adcf696ee2",
-  "apiKey": "AIzaSyBn1ZtpfIY1pz-cOUrNex78o1SQNNAF6Ao",
-  "authDomain": "eloquent-line-8t3g1.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-imagesnotesapp-57f90a8e-be9a-4582-8f55-229d12243d51",
-  "storageBucket": "eloquent-line-8t3g1.firebasestorage.app",
-  "messagingSenderId": "133300457671",
-  "measurementId": "",
-  "oAuthClientId": "133300457671-ec5mv8jnl6gk0qlu90haac2a0nnis961.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "apiKey": "AIzaSyBqF2IDK0DvxavxHM_sbF4EoE8LuAyQ-OU",
+  "authDomain": "lumen-app-8a7f0.firebaseapp.com",
+  "projectId": "lumen-app-8a7f0",
+  "storageBucket": "lumen-app-8a7f0.firebasestorage.app",
+  "messagingSenderId": "176067506630",
+  "appId": "1:176067506630:web:9001c0a3ed8cfbed6d02c7",
+  "measurementId": "G-SLT8108PRX"
 }

@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   query,
@@ -105,7 +106,7 @@ function serializeTask(userId: string, task: PlannerTask, isCreate: boolean): Re
     id,
     ownerId: userId,
     title: clampStr(task.title, 160, 'Untitled task'),
-    icon: clampStr(task.icon, 16, '⭐'),
+    icon: clampStr(task.icon, 16, 'star'),
     date: task.date,
     startTime: task.startTime,
     endTime: task.endTime,
@@ -130,7 +131,7 @@ function serializeHabit(userId: string, habit: DailyHabit, isCreate: boolean): R
     id,
     ownerId: userId,
     title: clampStr(habit.title, 80, 'Daily habit'),
-    icon: clampStr(habit.icon, 16, '⚡'),
+    icon: clampStr(habit.icon, 16, 'zap'),
     color: clampStr(habit.color, 16, '#80EFE6'),
     completedDates: (habit.completedDates ?? []).slice(-366),
     freezeDates: (habit.freezeDates ?? []).slice(-60),
@@ -146,11 +147,11 @@ function serializeTemplate(userId: string, template: DayTemplate, isCreate: bool
     id,
     ownerId: userId,
     name: clampStr(template.name, 80, 'Day Template'),
-    icon: clampStr(template.icon, 16, '📋'),
+    icon: clampStr(template.icon, 16, 'clipboard'),
     color: clampStr(template.color, 16, '#FCE166'),
     blocks: (template.blocks ?? []).slice(0, 20).map((b) => ({
       title: clampStr(b.title, 160, 'Block'),
-      icon: clampStr(b.icon, 16, '⭐'),
+      icon: clampStr(b.icon, 16, 'star'),
       startTime: b.startTime,
       endTime: b.endTime,
       durationMinutes: Math.max(1, Math.min(1440, Math.round(b.durationMinutes || 30))),
@@ -408,7 +409,7 @@ export function subscribeToUserWorkspace(
           return {
             id: docSnap.id,
             title: String(d.title ?? ''),
-            icon: String(d.icon ?? '⭐'),
+            icon: String(d.icon ?? 'star'),
             date: String(d.date ?? ''),
             startTime: String(d.startTime ?? '09:00'),
             endTime: String(d.endTime ?? '09:30'),
@@ -437,7 +438,7 @@ export function subscribeToUserWorkspace(
           return {
             id: docSnap.id,
             title: String(d.title ?? ''),
-            icon: String(d.icon ?? '⚡'),
+            icon: String(d.icon ?? 'zap'),
             color: String(d.color ?? '#80EFE6'),
             completedDates: Array.isArray(d.completedDates) ? d.completedDates : [],
             freezeDates: Array.isArray(d.freezeDates) ? d.freezeDates : [],
@@ -458,7 +459,7 @@ export function subscribeToUserWorkspace(
           return {
             id: docSnap.id,
             name: String(d.name ?? ''),
-            icon: String(d.icon ?? '📋'),
+            icon: String(d.icon ?? 'clipboard'),
             color: String(d.color ?? '#FCE166'),
             blocks: Array.isArray(d.blocks) ? d.blocks : [],
           };
@@ -794,3 +795,144 @@ export async function createWeeklyReviewDoc(userId: string, review: WeeklyReview
     handleFirestoreError(err, OperationType.CREATE, `users/${userId}/weeklyReviews/${id}`);
   }
 }
+
+const ALL_SUBCOLLECTIONS = [
+  'tasks',
+  'habits',
+  'templates',
+  'transactions',
+  'recurringRules',
+  'dreams',
+  'focusHistory',
+  'weeklyReviews',
+] as const;
+
+export interface CloudErrorDetail {
+  message: string;
+  code: string;
+  domainToAuthorize?: string;
+}
+
+export function formatCloudSyncError(err: unknown): CloudErrorDetail {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err && typeof (err as { code?: unknown }).code === 'string'
+      ? (err as { code: string }).code
+      : '';
+  const rawMessage = err instanceof Error ? err.message : String(err ?? '');
+  const combined = `${code} ${rawMessage}`.toLowerCase();
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  if (combined.includes('unauthorized-domain')) {
+    return {
+      code: code || 'auth/unauthorized-domain',
+      domainToAuthorize: host || undefined,
+      message: `This domain (${host}) is not authorized in your Firebase project yet. Add it in Firebase Console → Authentication → Settings → Authorized domains.`,
+    };
+  }
+  if (combined.includes('operation-not-allowed')) {
+    return {
+      code: code || 'auth/operation-not-allowed',
+      message:
+        'Google Sign-In is turned off in Firebase. Open Firebase Console → Authentication → Sign-in method → enable Google.',
+    };
+  }
+  if (combined.includes('popup-blocked')) {
+    return {
+      code: code || 'auth/popup-blocked',
+      message: 'Your browser blocked the Google sign-in popup. Allow popups for this site and click Connect again.',
+    };
+  }
+  if (combined.includes('permission-denied') || combined.includes('missing or insufficient permissions')) {
+    return {
+      code: code || 'permission-denied',
+      message:
+        'Signed in, but Firestore denied access. Open Firebase Console → Firestore Database → Rules and publish your firestore.rules.',
+    };
+  }
+  if (combined.includes('not-found') || combined.includes('database') && combined.includes('does not exist')) {
+    return {
+      code: code || 'not-found',
+      message:
+        'Signed in, but Firestore Database is not created yet in your Firebase project. Create it in Firebase Console → Firestore Database.',
+    };
+  }
+  if (combined.includes('network-request-failed') || combined.includes('offline')) {
+    return {
+      code: code || 'network-error',
+      message: 'Could not reach Firebase right now — check your internet connection. Your data stays saved locally.',
+    };
+  }
+  return {
+    code: code || 'unknown',
+    message: code
+      ? `Cloud sync error (${code}). Your data remains safely saved on this device.`
+      : 'Could not complete Google cloud sync. Your data remains safely saved on this device.',
+  };
+}
+
+export async function replaceUserCloudWorkspace(
+  userId: string,
+  nextState: PlannerState
+): Promise<void> {
+  try {
+    const deleteBatch = writeBatch(db);
+    for (const sub of ALL_SUBCOLLECTIONS) {
+      const snap = await getDocs(
+        query(collection(db, 'users', userId, sub), where('ownerId', '==', userId), limit(100))
+      );
+      snap.docs.forEach((d) => deleteBatch.delete(d.ref));
+    }
+    await deleteBatch.commit();
+
+    const userRef = doc(db, 'users', userId);
+    const userSnap = await getDoc(userRef);
+
+    const writeB = writeBatch(db);
+    if (userSnap.exists()) {
+      const payload = serializeSettings(userId, nextState.settings, false);
+      delete payload.ownerId;
+      writeB.update(userRef, payload);
+    } else {
+      writeB.set(userRef, serializeSettings(userId, nextState.settings, true));
+    }
+
+    for (const task of nextState.tasks.slice(0, 80)) {
+      const id = safeDocId(task.id);
+      writeB.set(doc(db, 'users', userId, 'tasks', id), serializeTask(userId, task, true));
+    }
+    for (const habit of nextState.habits.slice(0, 30)) {
+      const id = safeDocId(habit.id);
+      writeB.set(doc(db, 'users', userId, 'habits', id), serializeHabit(userId, habit, true));
+    }
+    for (const tpl of nextState.templates.slice(0, 20)) {
+      const id = safeDocId(tpl.id);
+      writeB.set(doc(db, 'users', userId, 'templates', id), serializeTemplate(userId, tpl, true));
+    }
+    for (const tx of nextState.transactions.slice(0, 80)) {
+      const id = safeDocId(tx.id);
+      writeB.set(doc(db, 'users', userId, 'transactions', id), serializeTransaction(userId, tx, true));
+    }
+    for (const rule of nextState.recurringRules.slice(0, 30)) {
+      const id = safeDocId(rule.id);
+      writeB.set(doc(db, 'users', userId, 'recurringRules', id), serializeRecurringRule(userId, rule, true));
+    }
+    for (const dream of nextState.dreams.slice(0, 60)) {
+      const id = safeDocId(dream.id);
+      if (dream.photoDataUrl) saveLocalDreamPhoto(id, dream.photoDataUrl);
+      writeB.set(doc(db, 'users', userId, 'dreams', id), serializeDream(userId, dream, true));
+    }
+    for (const fh of nextState.focusHistory.slice(0, 50)) {
+      const id = safeDocId(fh.id);
+      writeB.set(doc(db, 'users', userId, 'focusHistory', id), serializeFocusSession(userId, fh));
+    }
+    for (const rev of nextState.weeklyReviews.slice(0, 20)) {
+      const id = safeDocId(rev.id);
+      writeB.set(doc(db, 'users', userId, 'weeklyReviews', id), serializeWeeklyReview(userId, rev));
+    }
+    await writeB.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `users/${userId}`);
+  }
+}
+
+

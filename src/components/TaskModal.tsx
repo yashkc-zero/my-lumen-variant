@@ -8,6 +8,7 @@ import {
   minutesToTime24,
   timeToMinutes,
 } from '../utils/plannerLogic';
+import { LumenIcon, TASK_ICON_OPTIONS } from './LumenIcon';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -28,8 +29,6 @@ const DEFAULT_CATEGORIES = [
   'Growth', 'Project',
 ];
 
-const TASK_ICONS = ['⭐', '🎯', '💻', '☀️', '🏋️', '📚', '✍️', '💰', '🎨', '🚀', '🥗', '🧘'];
-
 const REPEAT_OPTIONS: RepeatRule[] = ['None', 'Daily', 'Weekly', 'Monthly', 'Custom'];
 
 export const TaskModal: React.FC<TaskModalProps> = ({
@@ -42,7 +41,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   onSave,
 }) => {
   const [title, setTitle] = useState('');
-  const [icon, setIcon] = useState('⭐');
+  const [icon, setIcon] = useState<string>('star');
   const [showIconPicker, setShowIconPicker] = useState(false);
   const [notes, setNotes] = useState('');
   const [date, setDate] = useState(defaultDate);
@@ -154,9 +153,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 type="button"
                 onClick={() => setShowIconPicker((v) => !v)}
                 aria-label="Choose task icon"
-                className="neo-btn w-12 h-12 rounded-xl bg-white dark:bg-[#25252D] text-xl flex items-center justify-center shrink-0"
+                className="neo-btn w-12 h-12 rounded-xl bg-white dark:bg-[#25252D] flex items-center justify-center shrink-0"
               >
-                {icon}
+                <LumenIcon name={icon} className="w-5 h-5" />
               </button>
               <input
                 id="task-title-input"
@@ -175,21 +174,23 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
             {showIconPicker && (
               <div className="mt-2.5 p-2.5 rounded-xl border-2 border-[#18181A] dark:border-white/20 bg-white dark:bg-[#25252D] flex flex-wrap gap-1.5">
-                {TASK_ICONS.map((em) => (
+                {TASK_ICON_OPTIONS.map((opt) => (
                   <button
-                    key={em}
+                    key={opt.id}
                     type="button"
                     onClick={() => {
-                      setIcon(em);
+                      setIcon(opt.id);
                       setShowIconPicker(false);
                     }}
-                    className={`w-9 h-9 rounded-lg text-lg flex items-center justify-center border-2 ${
-                      icon === em
-                        ? 'border-[#18181A] bg-[#FCE166]'
+                    aria-label={`Select ${opt.label} icon`}
+                    title={opt.label}
+                    className={`w-9 h-9 rounded-lg flex items-center justify-center border-2 ${
+                      icon === opt.id
+                        ? 'border-[#18181A] bg-[#FCE166] text-[#18181A]'
                         : 'border-transparent hover:bg-[#FAF7F0] dark:hover:bg-[#30303B]'
                     }`}
                   >
-                    {em}
+                    <LumenIcon name={opt.id} className="w-4 h-4" />
                   </button>
                 ))}
               </div>
