@@ -1,0 +1,479 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isTime24(val) {
+      return val is string && val.size() == 5 && val.matches('^\\d{2}:\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentWorkspaceExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        || existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 64));
+    }
+
+    // Entity validation blueprints (Pillar 2: Anti-Update-Gap)
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'userName', 'theme', 'accent', 'currency',
+          'startingBalance', 'monthlyBudget', 'dayStartHour', 'dayEndHour',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'userName', 'theme', 'accent', 'currency',
+          'startingBalance', 'walletSetupComplete', 'monthlyBudget',
+          'dayStartHour', 'dayEndHour', 'streakDays', 'alarmSound',
+          'weeklyIntention', 'customTaskCategories', 'customWalletCategories',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 60
+        && data.theme in ['light', 'dark']
+        && data.accent in ['mint', 'lavender', 'lime', 'pink']
+        && data.currency in ['INR', 'USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD']
+        && data.startingBalance is number
+        && data.monthlyBudget is number && data.monthlyBudget >= 0
+        && data.dayStartHour is number && data.dayStartHour >= 0 && data.dayStartHour <= 23
+        && data.dayEndHour is number && data.dayEndHour >= 1 && data.dayEndHour <= 24
+        && (!('walletSetupComplete' in data) || data.walletSetupComplete is bool)
+        && (!('streakDays' in data) || (data.streakDays is number && data.streakDays >= 0))
+        && (!('alarmSound' in data) || data.alarmSound in ['Morning Radiance', 'Soft Chime', 'Pulse Bell'])
+        && (!('weeklyIntention' in data) || (data.weeklyIntention is string && data.weeklyIntention.size() <= 140))
+        && (!('customTaskCategories' in data) || isBoundedStringList(data.customTaskCategories, 40))
+        && (!('customWalletCategories' in data) || data.customWalletCategories is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data, userId, taskId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'icon', 'date', 'startTime', 'endTime',
+          'durationMinutes', 'category', 'repeat', 'alarmEnabled', 'completed',
+          'order', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'icon', 'date', 'startTime', 'endTime',
+          'durationMinutes', 'category', 'repeat', 'alarmEnabled', 'completed',
+          'notes', 'order', 'createdAt', 'updatedAt'
+        ])
+        && data.id == taskId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 16
+        && isDateKey(data.date)
+        && isTime24(data.startTime)
+        && isTime24(data.endTime)
+        && data.durationMinutes is number && data.durationMinutes > 0 && data.durationMinutes <= 1440
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 48
+        && data.repeat in ['None', 'Daily', 'Weekly', 'Monthly', 'Custom']
+        && data.alarmEnabled is bool
+        && data.completed is bool
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && data.order is number && data.order >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabit(data, userId, habitId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'icon', 'color', 'completedDates', 'freezeDates',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'icon', 'color', 'completedDates', 'freezeDates',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == habitId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 16
+        && data.color is string && data.color.size() >= 4 && data.color.size() <= 16
+        && isBoundedStringList(data.completedDates, 366)
+        && isBoundedStringList(data.freezeDates, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTemplate(data, userId, templateId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'icon', 'color', 'blocks', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'icon', 'color', 'blocks', 'createdAt', 'updatedAt'
+        ])
+        && data.id == templateId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 16
+        && data.color is string && data.color.size() >= 4 && data.color.size() <= 16
+        && data.blocks is list && data.blocks.size() <= 20
+        && (data.blocks.size() == 0 || data.blocks[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId, transactionId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'type', 'amount', 'description', 'category', 'date',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'type', 'amount', 'description', 'category', 'date',
+          'linkedDreamId', 'createdAt', 'updatedAt'
+        ])
+        && data.id == transactionId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.type in ['income', 'spend', 'investment', 'savings']
+        && data.amount is number && data.amount > 0
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 48
+        && isDateKey(data.date)
+        && (!('linkedDreamId' in data) || (data.linkedDreamId is string && data.linkedDreamId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecurringRule(data, userId, ruleId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'type', 'amount', 'category', 'dayOfMonth',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'type', 'amount', 'category', 'dayOfMonth',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == ruleId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.type in ['income', 'spend', 'investment', 'savings']
+        && data.amount is number && data.amount > 0
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 48
+        && data.dayOfMonth is number && data.dayOfMonth >= 1 && data.dayOfMonth <= 31
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDream(data, userId, dreamId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'category', 'targetCost', 'priority',
+          'cardColor', 'done', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'description', 'category', 'deadline',
+          'targetCost', 'location', 'latitude', 'longitude', 'priority',
+          'cardColor', 'done', 'nextStep', 'createdAt', 'updatedAt'
+        ])
+        && data.id == dreamId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && data.category in ['Travel', 'Adventure', 'Food', 'Culture', 'Sports', 'Learning', 'Social', 'Personal']
+        && (!('deadline' in data) || (data.deadline is string && data.deadline.size() <= 10))
+        && data.targetCost is number && data.targetCost >= 0
+        && (!('location' in data) || (data.location is string && data.location.size() <= 120))
+        && (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90))
+        && (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180))
+        && data.priority in ['someday', 'soon', 'urgent']
+        && data.cardColor is string && data.cardColor.size() >= 4 && data.cardColor.size() <= 16
+        && data.done is bool
+        && (!('nextStep' in data) || (data.nextStep is string && data.nextStep.size() <= 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFocusSession(data, userId, sessionId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'label', 'mode', 'durationMinutes', 'elapsedSeconds',
+          'completedAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'label', 'mode', 'durationMinutes', 'elapsedSeconds',
+          'completedAt', 'createdAt'
+        ])
+        && data.id == sessionId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.mode in ['focus', 'short-break', 'long-break']
+        && data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 600
+        && data.elapsedSeconds is number && data.elapsedSeconds >= 0 && data.elapsedSeconds <= 36000
+        && isDateKey(data.completedAt)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWeeklyReview(data, userId, reviewId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'weekStartKey', 'weekEndKey', 'intention',
+          'tasksCompleted', 'tasksTotal', 'focusMinutes', 'habitsHitPercent',
+          'moneySpent', 'dreamSaved', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'weekStartKey', 'weekEndKey', 'intention',
+          'tasksCompleted', 'tasksTotal', 'focusMinutes', 'habitsHitPercent',
+          'moneySpent', 'dreamSaved', 'createdAt'
+        ])
+        && data.id == reviewId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isDateKey(data.weekStartKey)
+        && isDateKey(data.weekEndKey)
+        && data.intention is string && data.intention.size() <= 160
+        && data.tasksCompleted is number && data.tasksCompleted >= 0
+        && data.tasksTotal is number && data.tasksTotal >= 0
+        && data.focusMinutes is number && data.focusMinutes >= 0
+        && data.habitsHitPercent is number && data.habitsHitPercent >= 0 && data.habitsHitPercent <= 100
+        && data.moneySpent is number && data.moneySpent >= 0
+        && data.dreamSaved is number && data.dreamSaved >= 0
+        && data.createdAt is timestamp;
+    }
+
+    // Root user workspace document
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'userName', 'theme', 'accent', 'currency', 'startingBalance',
+          'walletSetupComplete', 'monthlyBudget', 'dayStartHour', 'dayEndHour',
+          'streakDays', 'alarmSound', 'weeklyIntention',
+          'customTaskCategories', 'customWalletCategories', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Scheduled tasks subcollection
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(taskId)
+          && isOwner(userId)
+          && isValidTask(incoming(), userId, taskId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentWorkspaceExists(userId);
+        allow update: if isValidId(userId) && isValidId(taskId)
+          && isOwner(userId)
+          && isValidTask(incoming(), userId, taskId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['date', 'order', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'icon', 'date', 'startTime', 'endTime', 'durationMinutes',
+              'category', 'repeat', 'alarmEnabled', 'completed', 'notes', 'order', 'updatedAt'
+            ])
+          )
+          && parentWorkspaceExists(userId);
+        allow delete: if isValidId(userId) && isValidId(taskId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Daily habits subcollection
+      match /habits/{habitId} {
+        allow get: if isValidId(userId) && isValidId(habitId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(habitId)
+          && isOwner(userId)
+          && isValidHabit(incoming(), userId, habitId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentWorkspaceExists(userId);
+        allow update: if isValidId(userId) && isValidId(habitId)
+          && isOwner(userId)
+          && isValidHabit(incoming(), userId, habitId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['completedDates', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['freezeDates', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'icon', 'color', 'completedDates', 'freezeDates', 'updatedAt'])
+          )
+          && parentWorkspaceExists(userId);
+        allow delete: if isValidId(userId) && isValidId(habitId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Day templates subcollection
+      match /templates/{templateId} {
+        allow get: if isValidId(userId) && isValidId(templateId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(templateId)
+          && isOwner(userId)
+          && isValidTemplate(incoming(), userId, templateId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentWorkspaceExists(userId);
+        allow update: if isValidId(userId) && isValidId(templateId)
+          && isOwner(userId)
+          && isValidTemplate(incoming(), userId, templateId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'icon', 'color', 'blocks', 'updatedAt'])
+          && parentWorkspaceExists(userId);
+        allow delete: if isValidId(userId) && isValidId(templateId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Wallet transactions subcollection
+      match /transactions/{transactionId} {
+        allow get: if isValidId(userId) && isValidId(transactionId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(transactionId)
+          && isOwner(userId)
+          && isValidTransaction(incoming(), userId, transactionId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentWorkspaceExists(userId);
+        allow update: if isValidId(userId) && isValidId(transactionId)
+          && isOwner(userId)
+          && isValidTransaction(incoming(), userId, transactionId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'amount', 'description', 'category', 'date', 'linkedDreamId', 'updatedAt'
+          ])
+          && parentWorkspaceExists(userId);
+        allow delete: if isValidId(userId) && isValidId(transactionId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Recurring wallet rules subcollection
+      match /recurringRules/{ruleId} {
+        allow get: if isValidId(userId) && isValidId(ruleId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(ruleId)
+          && isOwner(userId)
+          && isValidRecurringRule(incoming(), userId, ruleId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentWorkspaceExists(userId);
+        allow update: if isValidId(userId) && isValidId(ruleId)
+          && isOwner(userId)
+          && isValidRecurringRule(incoming(), userId, ruleId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'type', 'amount', 'category', 'dayOfMonth', 'updatedAt'
+          ])
+          && parentWorkspaceExists(userId);
+        allow delete: if isValidId(userId) && isValidId(ruleId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Dream Jar items subcollection
+      match /dreams/{dreamId} {
+        allow get: if isValidId(userId) && isValidId(dreamId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(dreamId)
+          && isOwner(userId)
+          && isValidDream(incoming(), userId, dreamId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentWorkspaceExists(userId);
+        allow update: if isValidId(userId) && isValidId(dreamId)
+          && isOwner(userId)
+          && isValidDream(incoming(), userId, dreamId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['done', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['nextStep', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'category', 'deadline', 'targetCost',
+              'location', 'latitude', 'longitude', 'priority', 'cardColor',
+              'done', 'nextStep', 'updatedAt'
+            ])
+          )
+          && parentWorkspaceExists(userId);
+        allow delete: if isValidId(userId) && isValidId(dreamId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Focus history subcollection (immutable logs once created)
+      match /focusHistory/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidFocusSession(incoming(), userId, sessionId)
+          && incoming().createdAt == request.time
+          && parentWorkspaceExists(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Weekly review snapshots subcollection (immutable snapshots once saved)
+      match /weeklyReviews/{reviewId} {
+        allow get: if isValidId(userId) && isValidId(reviewId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(reviewId)
+          && isOwner(userId)
+          && isValidWeeklyReview(incoming(), userId, reviewId)
+          && incoming().createdAt == request.time
+          && parentWorkspaceExists(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(reviewId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Root personal Lumen workspace settings and metadata owned by a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "accent": { "type": "string", "enum": ["mint", "lavender", "lime", "pink"] },
+        "currency": { "type": "string", "enum": ["INR", "USD", "EUR", "GBP", "JPY", "CAD", "AUD"] },
+        "startingBalance": { "type": "number" },
+        "walletSetupComplete": { "type": "boolean" },
+        "monthlyBudget": { "type": "number" },
+        "dayStartHour": { "type": "number" },
+        "dayEndHour": { "type": "number" },
+        "streakDays": { "type": "number" },
+        "alarmSound": { "type": "string", "enum": ["Morning Radiance", "Soft Chime", "Pulse Bell"] },
+        "weeklyIntention": { "type": "string", "maxLength": 140 },
+        "customTaskCategories": { "type": "array" },
+        "customWalletCategories": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "userName",
+        "theme",
+        "accent",
+        "currency",
+        "startingBalance",
+        "monthlyBudget",
+        "dayStartHour",
+        "dayEndHour",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlannerTask": {
+      "title": "PlannerTask",
+      "description": "Scheduled daily time-block task owned by a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "icon": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "startTime": { "type": "string", "pattern": "^\\d{2}:\\d{2}$", "maxLength": 5 },
+        "endTime": { "type": "string", "pattern": "^\\d{2}:\\d{2}$", "maxLength": 5 },
+        "durationMinutes": { "type": "number" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "repeat": { "type": "string", "enum": ["None", "Daily", "Weekly", "Monthly", "Custom"] },
+        "alarmEnabled": { "type": "boolean" },
+        "completed": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "icon", "date", "startTime", "endTime", "durationMinutes", "category", "repeat", "alarmEnabled", "completed", "order", "createdAt", "updatedAt"]
+    },
+    "DailyHabit": {
+      "title": "DailyHabit",
+      "description": "Untimed daily habit with bounded check-in dates and rest freeze dates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "icon": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "color": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "completedDates": { "type": "array" },
+        "freezeDates": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "icon", "color", "completedDates", "freezeDates", "createdAt", "updatedAt"]
+    },
+    "DayTemplate": {
+      "title": "DayTemplate",
+      "description": "Reusable schedule template with up to 20 time blocks.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "icon": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "color": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "blocks": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "icon", "color", "blocks", "createdAt", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Personal income, spend, investment, or dream-linked savings transaction.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["income", "spend", "investment", "savings"] },
+        "amount": { "type": "number" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "linkedDreamId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "type", "amount", "description", "category", "date", "createdAt", "updatedAt"]
+    },
+    "RecurringRule": {
+      "title": "RecurringRule",
+      "description": "Recurring monthly wallet rule.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "type": { "type": "string", "enum": ["income", "spend", "investment", "savings"] },
+        "amount": { "type": "number" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "dayOfMonth": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "type", "amount", "category", "dayOfMonth", "createdAt", "updatedAt"]
+    },
+    "DreamItem": {
+      "title": "DreamItem",
+      "description": "Bucket-list dream goal with optional geo coordinates and savings target.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "enum": ["Travel", "Adventure", "Food", "Culture", "Sports", "Learning", "Social", "Personal"] },
+        "deadline": { "type": "string", "maxLength": 10 },
+        "targetCost": { "type": "number" },
+        "location": { "type": "string", "maxLength": 120 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "priority": { "type": "string", "enum": ["someday", "soon", "urgent"] },
+        "cardColor": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "done": { "type": "boolean" },
+        "nextStep": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "category", "targetCost", "priority", "cardColor", "done", "createdAt", "updatedAt"]
+    },
+    "FocusSessionRecord": {
+      "title": "FocusSessionRecord",
+      "description": "Completed focus or recharge break session.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mode": { "type": "string", "enum": ["focus", "short-break", "long-break"] },
+        "durationMinutes": { "type": "number" },
+        "elapsedSeconds": { "type": "number" },
+        "completedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "label", "mode", "durationMinutes", "elapsedSeconds", "completedAt", "createdAt"]
+    },
+    "WeeklyReviewRecord": {
+      "title": "WeeklyReviewRecord",
+      "description": "Saved weekly Sunday Reset reflection and summary snapshot.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "weekStartKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "weekEndKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "intention": { "type": "string", "maxLength": 160 },
+        "tasksCompleted": { "type": "number" },
+        "tasksTotal": { "type": "number" },
+        "focusMinutes": { "type": "number" },
+        "habitsHitPercent": { "type": "number" },
+        "moneySpent": { "type": "number" },
+        "dreamSaved": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "weekStartKey", "weekEndKey", "intention", "tasksCompleted", "tasksTotal", "focusMinutes", "habitsHitPercent", "moneySpent", "dreamSaved", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Root personal workspace settings owned exclusively by {userId}."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/PlannerTask" },
+      "description": "User's scheduled daily tasks."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/DailyHabit" },
+      "description": "User's daily habits and check-in history."
+    },
+    "/users/{userId}/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/DayTemplate" },
+      "description": "User's reusable day schedule templates."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "User's Lumen Wallet transactions and dream vault deposits."
+    },
+    "/users/{userId}/recurringRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/RecurringRule" },
+      "description": "User's recurring wallet rules."
+    },
+    "/users/{userId}/dreams/{dreamId}": {
+      "schema": { "$ref": "#/entities/DreamItem" },
+      "description": "User's Dream Jar goals and coordinates."
+    },
+    "/users/{userId}/focusHistory/{sessionId}": {
+      "schema": { "$ref": "#/entities/FocusSessionRecord" },
+      "description": "User's logged Focus & recharge sessions."
+    },
+    "/users/{userId}/weeklyReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/WeeklyReviewRecord" },
+      "description": "User's saved Weekly Review snapshots."
+    }
+  }
+}
