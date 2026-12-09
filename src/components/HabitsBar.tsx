@@ -191,7 +191,7 @@ export const HabitsBar: React.FC<HabitsBarProps> = ({
                     onClick={() => onToggleHabitToday(habit.id)}
                     aria-pressed={streak.completedToday}
                     aria-label={`Toggle habit "${habit.title}" for today`}
-                    className="flex items-center gap-2 min-w-0 flex-1 text-left"
+                    className="relative overflow-hidden rounded-[3px] flex items-center gap-2 min-w-0 flex-1 text-left"
                   >
                     <span
                       className={`w-6 h-6 rounded-[3px] border-2 border-[#18181A] flex items-center justify-center shrink-0 text-xs ${

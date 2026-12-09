@@ -12,6 +12,14 @@ export function spawnTapRipple(event: React.PointerEvent<HTMLElement>): void {
     return;
   }
   const el = event.currentTarget;
+  const computed = window.getComputedStyle(el);
+  if (computed.position === 'static') {
+    el.style.position = 'relative';
+  }
+  if (computed.overflow === 'visible') {
+    el.style.overflow = 'hidden';
+  }
+
   const rect = el.getBoundingClientRect();
   const size = Math.max(rect.width, rect.height);
   const x = event.clientX ? event.clientX - rect.left : rect.width / 2;

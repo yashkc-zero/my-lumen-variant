@@ -149,10 +149,10 @@
 @keyframes lumen-ripple {
   0% {
     transform: translate(-50%, -50%) scale(0);
-    opacity: 0.42;
+    opacity: 0.18;
   }
   100% {
-    transform: translate(-50%, -50%) scale(2.6);
+    transform: translate(-50%, -50%) scale(2.4);
     opacity: 0;
   }
 }
